@@ -142,20 +142,19 @@ export function TaskRow({
         onPointerUp={handleRowPointerUp}
         onClickCapture={handleRowClickCapture}
       >
-        {/* Overlays the ring (and the start of the title) rather than
-            pushing them aside, the same way .actions overlays the trailing
-            edge. Labeled, not just an icon, so it's clear what it does. */}
+        {/* Grows out of the ring when the row is swiped right (see
+            .focusPill), overlaying the ring and the start of the title
+            rather than pushing them aside. Labeled, not just an icon, so
+            it's clear what it does. */}
         {!isDone && (
-          <div className={`${styles.focusTray} ${swipe === "right" ? styles.focusTrayOpen : ""}`}>
-            <Link
-              href={`/focus?task=${task.id}`}
-              className={styles.focusPill}
-              aria-label={`Focus on ${task.title}`}
-            >
-              <TargetIcon size={16} />
-              Focus
-            </Link>
-          </div>
+          <Link
+            href={`/focus?task=${task.id}`}
+            className={`${styles.focusPill} ${swipe === "right" ? styles.focusPillOpen : ""}`}
+            aria-label={`Focus on ${task.title}`}
+          >
+            <TargetIcon size={16} className={styles.focusIcon} />
+            <span className={styles.focusLabel}>Focus</span>
+          </Link>
         )}
 
         <span className={styles.ringSlot}>
