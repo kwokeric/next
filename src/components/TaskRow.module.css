@@ -171,17 +171,23 @@
   transition: width 0.2s ease;
 }
 
+/* Open width = the pill's fixed width, so the open pill always starts
+   flush with the tray's left edge — which is the ring slot's left edge. */
 .focusTrayOpen {
-  width: 6rem;
+  width: 5.25rem;
 }
 
+/* The left padding centers the 1rem icon 1rem in — the middle of the
+   2rem .ringSlot — so the target sits right on top of the ring. */
 .focusPill {
   flex-shrink: 0;
+  box-sizing: border-box;
+  width: 5.25rem;
   display: flex;
   align-items: center;
   gap: 0.375rem;
   height: 2rem;
-  padding: 0 0.875rem 0 0.625rem;
+  padding: 0 0.75rem 0 0.5rem;
   border-radius: var(--radius-pill);
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
