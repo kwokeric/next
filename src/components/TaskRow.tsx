@@ -119,6 +119,14 @@ export function TaskRow({
         onPointerUp={handleRowPointerUp}
         onClickCapture={handleRowClickCapture}
       >
+        <span className={styles.ringSlot}>
+          <ProgressRing
+            handleToggleStatus={() => onToggleStatus(task)}
+            progress={getTaskProgress(task)}
+            size={24}
+            showLabel={false}
+          />
+        </span>
 
         <span
           className={`${styles.title} ${isDone ? styles.titleDone : ""}`}
@@ -162,15 +170,6 @@ export function TaskRow({
             </svg>
           </button>
         )}
-
-        <span className={styles.ringSlot}>
-          <ProgressRing
-            handleToggleStatus={() => onToggleStatus(task)}
-            progress={getTaskProgress(task)}
-            size={24}
-            showLabel={false}
-          />
-        </span>
 
         <div className={`${styles.actions} ${swiped ? styles.actionsOpen : ""}`}>
           <Link
