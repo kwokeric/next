@@ -7,6 +7,7 @@ import { autogrow } from "@/lib/autogrow";
 import { ProgressRing } from "./ProgressRing";
 import { EditIcon } from "./icons/EditIcon";
 import { DeleteIcon } from "./icons/DeleteIcon";
+import { TargetIcon } from "./icons/TargetIcon";
 import styles from "./TaskRow.module.css";
 
 const SWIPE_THRESHOLD_PX = 80; // 5rem at the default 16px root
@@ -34,7 +35,9 @@ export function TaskRow({
   const [_taskTitle, setTaskTitle] = useState(task.title);
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [swiped, setSwiped] = useState(false);
+  // Which tray is showing: "left" = swiped left (edit/delete on the
+  // trailing edge), "right" = swiped right (focus on the leading edge).
+  const [swipe, setSwipe] = useState<"none" | "left" | "right">("none");
 
   const isDone = task.status === "DONE";
   const hasSubtasks = task.subtasks.length > 0;
@@ -59,6 +62,21 @@ export function TaskRow({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [isEditing, commitEdit]);
 
+  // An open tray (either side) closes on a tap anywhere outside this row,
+  // sliding back out the way it came.
+  useEffect(() => {
+    if (swipe === "none") return;
+
+    function handlePointerDown(e: PointerEvent) {
+      if (rowRef.current && !rowRef.current.contains(e.target as Node)) {
+        setSwipe("none");
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [swipe]);
+
   function handleInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setTaskTitle(e.target.value);
     autogrow(e.target);
@@ -77,10 +95,12 @@ export function TaskRow({
     autogrow(el);
   }, []);
 
-  // Swipe left past the threshold reveals the add/delete buttons; swipe
-  // right past it hides them again. Only the final distance matters — the
-  // row doesn't track the pointer mid-gesture. Pointer events unify mouse
-  // and touch in one handler; .row's user-select/user-drag: none (see CSS)
+  // Swipe left past the threshold reveals the edit/delete buttons; swipe
+  // right reveals the Focus button over the ring. A swipe the other way
+  // first closes whichever tray is open, like iOS Mail. Done tasks have
+  // nothing to focus on, so they only swipe left. Only the final distance
+  // matters — the row doesn't track the pointer mid-gesture. Pointer
+  // events unify mouse and touch in one handler; .row's user-select/user-drag: none (see CSS)
   // stops a click-drag from being hijacked into a native text-selection
   // drag, which used to cancel the pointer sequence before pointerup fired.
   function handleRowPointerDown(e: React.PointerEvent<HTMLDivElement>) {
@@ -92,8 +112,11 @@ export function TaskRow({
     const dx = e.clientX - swipeStartX.current;
     swipeStartX.current = null;
     didSwipeRef.current = Math.abs(dx) > 10;
-    if (dx < -SWIPE_THRESHOLD_PX) setSwiped(true);
-    else if (dx > SWIPE_THRESHOLD_PX) setSwiped(false);
+    if (dx < -SWIPE_THRESHOLD_PX) {
+      setSwipe((s) => (s === "right" ? "none" : "left"));
+    } else if (dx > SWIPE_THRESHOLD_PX) {
+      setSwipe((s) => (s === "left" || isDone ? "none" : "right"));
+    }
   }
 
   // Swallow the click a swipe gesture leaves behind, so it doesn't also
@@ -119,6 +142,22 @@ export function TaskRow({
         onPointerUp={handleRowPointerUp}
         onClickCapture={handleRowClickCapture}
       >
+        {/* Overlays the ring (and the start of the title) rather than
+            pushing them aside, the same way .actions overlays the trailing
+            edge. Labeled, not just an icon, so it's clear what it does. */}
+        {!isDone && (
+          <div className={`${styles.focusTray} ${swipe === "right" ? styles.focusTrayOpen : ""}`}>
+            <Link
+              href={`/focus?task=${task.id}`}
+              className={styles.focusPill}
+              aria-label={`Focus on ${task.title}`}
+            >
+              <TargetIcon size={16} />
+              Focus
+            </Link>
+          </div>
+        )}
+
         <span className={styles.ringSlot}>
           <ProgressRing
             handleToggleStatus={() => onToggleStatus(task)}
@@ -171,7 +210,7 @@ export function TaskRow({
           </button>
         )}
 
-        <div className={`${styles.actions} ${swiped ? styles.actionsOpen : ""}`}>
+        <div className={`${styles.actions} ${swipe === "left" ? styles.actionsOpen : ""}`}>
           <Link
             href={`/tasks/${task.id}/edit`}
             className={styles.editButton}

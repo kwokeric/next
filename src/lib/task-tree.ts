@@ -100,6 +100,24 @@ export function findNextTask(nodes: TaskNode[], today: Date = new Date()): NextT
   return natural ? { task: natural, reason: "natural" } : null;
 }
 
+function findTaskById(nodes: TaskNode[], id: string): TaskNode | null {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const found = findTaskById(node.subtasks, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// The step to work on when the user picks a specific task to focus on: the
+// same depth-first rule as the natural search, but confined to that task's
+// subtree. Null when the task is gone or already done, so callers can fall
+// back to findNextTask.
+export function findNextTaskWithin(nodes: TaskNode[], taskId: string): TaskNode | null {
+  const node = findTaskById(nodes, taskId);
+  return node ? findNaturalNextTask([node]) : null;
+}
+
 // A task's completion fraction (0-1). Leaf tasks are binary (done/archived
 // = 1, todo = 0). A task with subtasks derives its fraction purely from the
 // average of its children's fractions, ignoring its own status. Each child 

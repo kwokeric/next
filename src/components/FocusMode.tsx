@@ -7,6 +7,7 @@ import {
   buildTaskTree,
   findAncestorPath,
   findNextTask,
+  findNextTaskWithin,
   getTaskProgress,
   type TaskNode,
 } from "@/lib/task-tree";
@@ -62,7 +63,15 @@ function mergeTasks(prev: Task[], newTasks: Task[]): Task[] {
   return Array.from(byId.values());
 }
 
-export function FocusMode({ initialTasks }: { initialTasks: Task[] }) {
+export function FocusMode({
+  initialTasks,
+  focusTaskId,
+}: {
+  initialTasks: Task[];
+  // A task the user chose from the list. Focus works through its subtree
+  // and, once it's finished, falls back to the usual next action.
+  focusTaskId?: string;
+}) {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [openMenuStepId, setOpenMenuStepId] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -73,7 +82,11 @@ export function FocusMode({ initialTasks }: { initialTasks: Task[] }) {
 
   const tree = useMemo(() => buildTaskTree(tasks), [tasks]);
   const nextTaskResult = useMemo(() => findNextTask(tree), [tree]);
-  const nextTask = nextTaskResult?.task ?? null;
+  const chosenStep = useMemo(
+    () => (focusTaskId ? findNextTaskWithin(tree, focusTaskId) : null),
+    [tree, focusTaskId]
+  );
+  const nextTask = chosenStep ?? nextTaskResult?.task ?? null;
   const ancestors = useMemo(
     () => (nextTask ? findAncestorPath(tree, nextTask.id) ?? [] : []),
     [tree, nextTask]
