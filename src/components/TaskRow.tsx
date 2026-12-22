@@ -11,6 +11,10 @@ import { TargetIcon } from "./icons/TargetIcon";
 import styles from "./TaskRow.module.css";
 
 const SWIPE_THRESHOLD_PX = 80; // 5rem at the default 16px root
+const LONG_PRESS_MS = 450;
+// How far a finger may drift during a long press before it counts as a
+// swipe or scroll instead.
+const LONG_PRESS_SLOP_PX = 10;
 
 export function TaskRow({
   task,
@@ -31,7 +35,9 @@ export function TaskRow({
   const rowRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const swipeStartX = useRef<number | null>(null);
+  const swipeStartY = useRef<number | null>(null);
   const didSwipeRef = useRef(false);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [_taskTitle, setTaskTitle] = useState(task.title);
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -100,14 +106,61 @@ export function TaskRow({
   // first closes whichever tray is open, like iOS Mail. Done tasks have
   // nothing to focus on, so they only swipe left. Only the final distance
   // matters — the row doesn't track the pointer mid-gesture. Pointer
-  // events unify mouse and touch in one handler; .row's user-select/user-drag: none (see CSS)
-  // stops a click-drag from being hijacked into a native text-selection
-  // drag, which used to cancel the pointer sequence before pointerup fired.
+  // events unify mouse and touch in one handler; .row's
+  // user-select/user-drag: none (see CSS) stops a click-drag from being
+  // hijacked into a native text-selection drag, which used to cancel the
+  // pointer sequence before pointerup fired.
+  //
+  // Holding still on a row for LONG_PRESS_MS opens the Focus button too,
+  // the same as swiping right. Moving past the slop (a swipe or a scroll),
+  // lifting early, or a cancelled pointer abandons the press. Not while
+  // editing, where a long press is the platform's text-selection gesture.
+  function cancelLongPress() {
+    if (longPressTimer.current !== null) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }
+
+  useEffect(() => cancelLongPress, []);
+
   function handleRowPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     swipeStartX.current = e.clientX;
+    swipeStartY.current = e.clientY;
+    // A long press on touch may not be followed by a click, so don't let
+    // the previous gesture's "swallow the next click" flag linger.
+    didSwipeRef.current = false;
+
+    cancelLongPress();
+    if (isDone || isEditing) return;
+    longPressTimer.current = setTimeout(() => {
+      longPressTimer.current = null;
+      // End the gesture here: the pointerup that follows is ignored, and
+      // the click it may leave behind is swallowed.
+      swipeStartX.current = null;
+      didSwipeRef.current = true;
+      // A mouse press focuses the title textarea natively; a long press
+      // isn't a request to type, so don't leave it (or a keyboard) up.
+      inputRef.current?.blur();
+      setSwipe("right");
+      navigator.vibrate?.(10);
+    }, LONG_PRESS_MS);
+  }
+
+  function handleRowPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (longPressTimer.current === null || swipeStartX.current === null) return;
+    const dx = e.clientX - swipeStartX.current;
+    const dy = e.clientY - (swipeStartY.current ?? e.clientY);
+    if (Math.hypot(dx, dy) > LONG_PRESS_SLOP_PX) cancelLongPress();
+  }
+
+  function handleRowPointerCancel() {
+    cancelLongPress();
+    swipeStartX.current = null;
   }
 
   function handleRowPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    cancelLongPress();
     if (swipeStartX.current === null) return;
     const dx = e.clientX - swipeStartX.current;
     swipeStartX.current = null;
@@ -125,6 +178,9 @@ export function TaskRow({
     if (didSwipeRef.current) {
       didSwipeRef.current = false;
       e.stopPropagation();
+      // On touch, the textarea is focused around this click (after the
+      // finger lifts), so undo that here rather than in the gesture.
+      if (!isEditing) inputRef.current?.blur();
     }
   }
 
@@ -139,8 +195,14 @@ export function TaskRow({
         className={styles.row}
         ref={rowRef}
         onPointerDown={handleRowPointerDown}
+        onPointerMove={handleRowPointerMove}
         onPointerUp={handleRowPointerUp}
+        onPointerCancel={handleRowPointerCancel}
         onClickCapture={handleRowClickCapture}
+        // Touch browsers open a context menu on long press, which would
+        // fight the Focus gesture. Left alone while editing, where it
+        // offers paste and the like.
+        onContextMenu={isEditing ? undefined : (e) => e.preventDefault()}
       >
         {/* Grows out of the ring when the row is swiped right (see
             .focusPill), overlaying the ring and the start of the title

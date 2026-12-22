@@ -24,9 +24,15 @@
   user-select: none;
   -webkit-user-drag: none;
   touch-action: pan-y;
+  /* iOS's long-press callout would fight the long-press-to-focus gesture. */
+  -webkit-touch-callout: none;
 }
 
+/* Pinned to the top like .title, so on a title that wraps the ring stays
+   beside the first line (the slot is the same 2rem as one line) instead
+   of drifting to the middle of the block. */
 .ringSlot {
+  align-self: flex-start;
   flex-shrink: 0;
   width: 2rem;
   height: 2rem;
@@ -63,8 +69,10 @@
   width: 100%;
   min-width: 0;
   padding: 0.3rem 0;
-  line-height: 1.4;
   font: inherit;
+  /* After `font`, which resets line-height to `normal` — that left the
+     text ~1.5px high in its 2rem box, so the ring looked low beside it. */
+  line-height: 1.4;
   color: inherit;
 }
 
@@ -169,7 +177,7 @@
 .focusPill {
   position: absolute;
   z-index: 1;
-  top: 50%;
+  top: 1.25rem; /* row padding + half the 2rem ring slot = the ring's center */
   left: 0.5rem; /* row padding + (2rem slot − 1.5rem ring) / 2 */
   transform: translateY(-50%);
   box-sizing: border-box;
@@ -192,14 +200,14 @@
   visibility: hidden;
   pointer-events: none;
   transition:
-    width 0.2s ease-in 0.06s,
-    background-color 0.14s ease 0.24s,
-    box-shadow 0.14s ease 0.24s,
-    min-width 0.14s ease-in 0.34s,
-    height 0.14s ease-in 0.34s,
-    left 0.14s ease-in 0.34s,
-    padding-left 0.14s ease-in 0.34s,
-    visibility 0s linear 0.48s;
+    width 0.14s ease-in 0.04s,
+    background-color 0.1s ease 0.16s,
+    box-shadow 0.1s ease 0.16s,
+    min-width 0.1s ease-in 0.24s,
+    height 0.1s ease-in 0.24s,
+    left 0.1s ease-in 0.24s,
+    padding-left 0.1s ease-in 0.24s,
+    visibility 0s linear 0.34s;
 }
 
 .focusPillOpen {
@@ -214,13 +222,13 @@
   pointer-events: auto;
   transition:
     visibility 0s,
-    min-width 0.16s ease-out,
-    height 0.16s ease-out,
-    left 0.16s ease-out,
-    padding-left 0.16s ease-out,
-    background-color 0.16s ease 0.12s,
-    box-shadow 0.16s ease 0.12s,
-    width 0.24s ease-out 0.24s;
+    min-width 0.1s ease-out,
+    height 0.1s ease-out,
+    left 0.1s ease-out,
+    padding-left 0.1s ease-out,
+    background-color 0.1s ease 0.08s,
+    box-shadow 0.1s ease 0.08s,
+    width 0.16s ease-out 0.16s;
 }
 
 .focusPillOpen:hover,
@@ -236,21 +244,21 @@
 }
 
 .focusIcon {
-  transition: opacity 0.14s ease 0.24s;
+  transition: opacity 0.1s ease 0.16s;
 }
 
 .focusLabel {
-  transition: opacity 0.1s ease;
+  transition: opacity 0.08s ease;
 }
 
 .focusPillOpen .focusIcon {
   opacity: 1;
-  transition: opacity 0.16s ease 0.12s;
+  transition: opacity 0.1s ease 0.08s;
 }
 
 .focusPillOpen .focusLabel {
   opacity: 1;
-  transition: opacity 0.16s ease 0.36s;
+  transition: opacity 0.12s ease 0.24s;
 }
 
 @media (prefers-reduced-motion: reduce) {
